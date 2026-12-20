@@ -202,7 +202,11 @@ $("ftin").onchange=function(e){var fs=[].slice.call(e.target.files||[]);e.target
   im.onload=function(){try{var mx=1280,sc=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement("canvas");
    cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));
    cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
-   FT.push({d:cv.toDataURL("image/jpeg",0.82),c:"",w:cv.width,h:cv.height})}catch(x){}
+   var pc=document.createElement("canvas");pc.width=880;pc.height=600;
+   var par=880/600,iar=im.naturalWidth/im.naturalHeight,sw,sh;
+   if(iar>par){sh=im.naturalHeight;sw=sh*par}else{sw=im.naturalWidth;sh=sw/par}
+   pc.getContext("2d").drawImage(im,(im.naturalWidth-sw)/2,(im.naturalHeight-sh)/2,sw,sh,0,0,880,600);
+   FT.push({d:cv.toDataURL("image/jpeg",0.82),p:pc.toDataURL("image/jpeg",0.82),c:"",w:cv.width,h:cv.height})}catch(x){}
    URL.revokeObjectURL(url);res()};
   im.onerror=function(){URL.revokeObjectURL(url);res()};
   im.src=url})})});
@@ -326,16 +330,22 @@ function pdf(){
  var ob=doc.splitTextToSize(limpa($("ob").value)||" ",186),i=0;
  do{var room=Math.floor((284-y-5)/4.4);if(room<3){doc.addPage();y=15;room=Math.floor((284-y-5)/4.4)}
   var part=ob.slice(i,i+room),h=Math.max(25,part.length*4.4+5);doc.rect(10,y,190,h);doc.text(part,12,y+5);y+=h+3;i+=room}while(i<ob.length);
- if(FT.length){if(y>245){doc.addPage();y=15}
-  doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Fotos do serviço:",10,y);y+=4;
-  FT.forEach(function(f,fi){var col=fi%2;if(col===0&&fi>0)y+=86;
-   if(y+82>285){doc.addPage();y=15;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Fotos do serviço (continuação):",10,y);y+=4}
-   var x=col===0?10:107,w=93,hh=68;
-   if(f.w&&f.h){var ar=f.w/f.h;if(w/hh>ar){var nw=hh*ar;x+=(w-nw)/2;w=nw}else{hh=w/ar}}
-   try{doc.addImage(f.d,"JPEG",x,y,w,hh)}catch(e){}
-   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(60);
-   var cap=limpa(f.c||("Foto "+(fi+1)));doc.text(doc.splitTextToSize(cap,93).slice(0,2),col===0?10:107,y+71);doc.setTextColor(0)});
-  y+=86}
+ function gradbar(x,yy,w){for(var g=0;g<40;g++){var t=g/39;doc.setFillColor(Math.round(34+(124-34)*t),Math.round(181+(108-181)*t),Math.round(232+(246-232)*t));doc.rect(x+g*w/40,yy,w/40+.2,1.4,"F")}}
+ if(FT.length){if(y+94>285){doc.addPage();y=15}
+  doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(5,29,64);doc.text("Fotos do serviço:",10,y);y+=4;
+  FT.forEach(function(f,fi){var col=fi%2;if(col===0&&fi>0)y+=88;
+   if(y+84>285){doc.addPage();y=15;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(5,29,64);doc.text("Fotos do serviço (continuação):",10,y);y+=4}
+   var x=col===0?10:107;
+   doc.setFillColor(5,29,64);doc.roundedRect(x,y,93,84,3,3,"F");gradbar(x+4,y+3,85);
+   if(f.p){try{doc.addImage(f.p,"JPEG",x+4,y+6.5,85,58)}catch(e){}}
+   else{var w=85,hh=58,px=x+4,py=y+6.5;
+    if(f.w&&f.h){var ar=f.w/f.h;if(w/hh>ar){var nw=hh*ar;px+=(w-nw)/2;w=nw}else{var nh=w/ar;py+=(hh-nh)/2;hh=nh}}
+    try{doc.addImage(f.d,"JPEG",px,py,w,hh)}catch(e){}}
+   doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(238,243,255);
+   var cap=limpa(f.c||("Foto "+(fi+1)));doc.text(doc.splitTextToSize(cap,85).slice(0,2),x+4,y+70);doc.setTextColor(0)});
+  y+=88}
+ var np=doc.getNumberOfPages();
+ for(var pg=1;pg<=np;pg++){doc.setPage(pg);doc.setDrawColor(5,29,64);doc.setLineWidth(1.1);doc.roundedRect(4,4,202,289,4,4,"S");gradbar(10,5.2,190)}
  var nome=(orc?"Orçamento ":"OS ")+String(nmv).padStart(4,"0")+" - "+cli.n.replace(/[\\\/:*?"<>|]/g,"")+" - "+$("d1").value+".pdf";
  var blob=doc.output("blob");hist(cli.n,t,orc);
  salvar(nome,blob).then(function(){msg.style.color="#9be7b5";msg.textContent="PDF pronto."}).catch(function(e){msg.style.color="#ffb4a8";msg.textContent=(e&&e.name==="AbortError")?"":"Não foi possível salvar o PDF."});

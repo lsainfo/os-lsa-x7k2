@@ -38,6 +38,7 @@ button.gh{background:transparent;border-color:var(--line)}
 .pr{display:grid;grid-template-columns:1fr 90px 36px;gap:.4rem;margin-bottom:.4rem}
 .pr button{padding:.4rem;background:transparent;border-color:var(--line)}
 #msg{color:#ffb4a8;min-height:1.2rem}
+.ftg{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.6rem}.ftg figure{margin:0}.ftg img{width:100%;height:130px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.ftg input{margin-top:.3rem}.ftg button{margin-top:.3rem}
 details summary{cursor:pointer;font-weight:700}
 </style></head><body><main>
 <h1>OS e Orçamentos, L.S.A Informática</h1>
@@ -83,6 +84,9 @@ details summary{cursor:pointer;font-weight:700}
 
 <section class="card"><h2>Pontos do serviço</h2><p class="mut">Toque nos pontos para incluí-los nas observações. Toque de novo para tirar. Para criar ou editar pontos, use "Preços e peças".</p><div id="ptc" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem"></div></section>
 <section class="card"><h2>Observações</h2><textarea id="ob" placeholder="- O que foi feito&#10;- Testes realizados"></textarea></section>
+<section class="card"><h2>Fotos do serviço</h2><p class="mut">Adicione as fotos do processo. Elas saem no PDF da OS, tudo num lugar só, sem precisar mandar separado para o cliente. Toque em cada foto para escrever uma legenda, se quiser.</p>
+<label style="margin-top:.6rem">Adicionar fotos<input type="file" id="ftin" accept="image/*" multiple></label>
+<div id="ftg" class="ftg"></div><p class="mut" id="ftn" style="margin-top:.4rem"></p></section>
 
 <p id="msg" role="status"></p>
 <button class="ok" id="pdf" type="button">Gerar PDF</button>
@@ -155,7 +159,7 @@ $("add").onclick=function(){
 $("lines").oninput=function(e){var t=e.target;if(t.dataset.q!==undefined)L[+t.dataset.q].q=+t.value||0;if(t.dataset.p!==undefined)L[+t.dataset.p].p=+t.value||0;calc()};
 $("lines").onclick=function(e){var x=e.target.dataset.x;if(x!==undefined){L.splice(+x,1);lines()}};
 $("addc").onclick=function(){var n=$("cn").value.trim();if(!n)return;C.push({n:n,t:$("ct").value.trim()});C.sort(function(a,b){return a.n.localeCompare(b.n)});SV("lsa_c",C);fill();$("cl").value=C.findIndex(function(c){return c.n===n});lc();$("cn").value="";$("ct").value=""};
-$("clr").onclick=function(){cur=null;L=[];setTimeout(pts,0);$("nm").value=N[$("tp").value==="or"?"or":"os"];$("ob").value="";dcClear();$("msg").textContent="";lines()};
+$("clr").onclick=function(){cur=null;L=[];FT=[];ftr();setTimeout(pts,0);$("nm").value=N[$("tp").value==="or"?"or":"os"];$("ob").value="";dcClear();$("msg").textContent="";lines()};
 
 function prices(){pq();pcf();
  $("ps").innerHTML=ord(S).map(function(i){var s=S[i];return'<div class="pr"><input value="'+esc(s[0])+'" data-sn="'+i+'"><input type="number" value="'+s[1]+'" data-sp="'+i+'"><button type="button" data-sx="'+i+'">✕</button></div>'}).join("");
@@ -184,9 +188,29 @@ function salvar(nome,blob){var f=new File([blob],nome,{type:blob.type||"applicat
 function rh(){var mes=today().slice(0,7),m=H.filter(function(h){return h.d.slice(0,7)===mes}),f=0,l=0;m.forEach(function(h){f+=h.f;l+=h.l});
  $("hs").innerHTML=H.length?'<b style="color:var(--ink)">Este mês:</b> '+m.length+' OS, '+R(f)+' faturados, lucro estimado '+R(l)+'<br>'+H.slice(-5).reverse().map(function(h){return esc(br(h.d))+' - '+esc(h.c)+' - '+R(h.f)}).join('<br>'):"Nenhuma OS gerada ainda."}
 var O=LS("lsa_o",[]),cur=null;
+var FT=[];
+function ftr(){$("ftg").innerHTML=FT.map(function(f,i){return '<figure><img src="'+f.d+'" alt="Foto '+(i+1)+' do serviço"><input value="'+esc(f.c||"")+'" data-ftc="'+i+'" placeholder="Legenda (opcional)" aria-label="Legenda da foto '+(i+1)+'"><button type="button" class="gh" data-ftx="'+i+'">Remover foto</button></figure>'}).join("");
+ $("ftn").textContent=FT.length?FT.length+(FT.length===1?" foto nesta OS.":" fotos nesta OS.")+" Elas ficam salvas junto com a OS neste aparelho e entram no backup.":"Nenhuma foto adicionada ainda."}
+$("ftg").addEventListener("input",function(e){var i=e.target.dataset.ftc;if(i!==undefined)FT[+i].c=e.target.value});
+$("ftg").addEventListener("click",function(e){var i=e.target.dataset.ftx;if(i!==undefined){FT.splice(+i,1);ftr()}});
+$("ftin").onchange=function(e){var fs=[].slice.call(e.target.files||[]);e.target.value="";if(!fs.length)return;
+ var m=$("msg");m.style.color="";m.textContent="Preparando fotos...";
+ var chain=Promise.resolve();
+ fs.forEach(function(f){chain=chain.then(function(){return new Promise(function(res){
+  if(FT.length>=12){res();return}
+  var url=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){try{var mx=1280,sc=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement("canvas");
+   cv.width=Math.max(1,Math.round(im.naturalWidth*sc));cv.height=Math.max(1,Math.round(im.naturalHeight*sc));
+   cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+   FT.push({d:cv.toDataURL("image/jpeg",0.82),c:"",w:cv.width,h:cv.height})}catch(x){}
+   URL.revokeObjectURL(url);res()};
+  im.onerror=function(){URL.revokeObjectURL(url);res()};
+  im.src=url})})});
+ chain.then(function(){ftr();m.style.color="#9be7b5";m.textContent=FT.length>=12?"Limite de 12 fotos por OS.":"Fotos adicionadas."})};
+
 function hist(n,t,orc){var luc=-t.d;L.forEach(function(l){luc+=l.t==="s"?l.q*l.p:l.q*(l.p-l.c)});
  var id=cur||Date.now(),c=C[+$("cl").value]||{},h={id:id,n:+$("nm").value,d:$("d1").value,c:n,f:Math.round(t.fin*100)/100,l:Math.round(luc*100)/100,i:L.map(function(l){return l.n}).join("; ")},
- o={id:id,n:+$("nm").value,tp:orc?"or":"os",vd:$("vd").value,c:n,t:c.t||"",d1:$("d1").value,d2:$("d2").value,ds:ckNames(),fl:{n:$("fn").value,v:$("fv").value,t:$("ft").value},ob:$("ob").value,L:JSON.parse(JSON.stringify(L)),f:h.f},
+ o={id:id,n:+$("nm").value,tp:orc?"or":"os",vd:$("vd").value,c:n,t:c.t||"",d1:$("d1").value,d2:$("d2").value,ds:ckNames(),fl:{n:$("fn").value,v:$("fv").value,t:$("ft").value},ob:$("ob").value,ft:JSON.parse(JSON.stringify(FT)),L:JSON.parse(JSON.stringify(L)),f:h.f},
  a=H.findIndex(function(x){return x.id===id}),b=O.findIndex(function(x){return x.id===id});
  if(!orc){if(a<0)H.push(h);else H[a]=h}if(b<0)O.push(o);else O[b]=o;cur=id;(function(){var k=orc?"or":"os",nv=+$("nm").value;if(nv>=N[k]){N[k]=nv+1;SV("lsa_nos",N)}})();if(O.length>300)O=O.slice(-300);
  SV("lsa_h",H);SV("lsa_o",O);rh();ro()}
@@ -199,7 +223,7 @@ $("ol").onclick=function(e){var d=e.target.dataset,id=+(d.oa||d.or||d.od||0);if(
  var x=O[i],k=C.findIndex(function(c){return c.n===x.c});if(k<0){C.push({n:x.c,t:x.t});SV("lsa_c",C);fill();k=C.length-1}
  $("cl").value=k;lc();L=JSON.parse(JSON.stringify(x.L));setDesc(x);$("ob").value=x.ob;$("tp").value=x.tp||"os";$("vd").value=x.vd||7;modo();$("nm").value=(d.oa!==undefined&&x.n)?x.n:N[x.tp==="or"?"or":"os"];pts();
  if(d.oa!==undefined){$("d1").value=x.d1;$("d2").value=x.d2;cur=x.id}else{$("d1").value=today();$("d2").value=today();cur=null}
- lines();var m=$("msg");m.style.color="#9be7b5";m.textContent=d.oa!==undefined?"OS carregada. Gere o PDF para salvar as alterações.":"OS copiada com a data de hoje.";window.scrollTo(0,0)};
+ FT=(d.oa!==undefined&&Array.isArray(x.ft))?JSON.parse(JSON.stringify(x.ft)):[];ftr();lines();var m=$("msg");m.style.color="#9be7b5";m.textContent=d.oa!==undefined?"OS carregada. Gere o PDF para salvar as alterações.":"OS copiada com a data de hoje.";window.scrollTo(0,0)};
 $("ex").onclick=function(){dl("backup-lsa-"+today()+".json",JSON.stringify({s:S,i:I,c:C,h:H,o:O,p:P,n:N,f:CF}))};
 $("ec").onclick=function(){var q=function(s){return'"'+String(s).replace(/"/g,'""')+'"'},c=function(n){return String(n).replace(".",",")};
  dl("historico-os-"+today()+".csv","\ufeffNº;Data;Cliente;Total;Lucro estimado;Itens\n"+H.map(function(h){return[h.n||"",br(h.d),q(h.c),c(h.f),c(h.l),q(h.i)].join(";")}).join("\n"))};
@@ -302,6 +326,16 @@ function pdf(){
  var ob=doc.splitTextToSize(limpa($("ob").value)||" ",186),i=0;
  do{var room=Math.floor((284-y-5)/4.4);if(room<3){doc.addPage();y=15;room=Math.floor((284-y-5)/4.4)}
   var part=ob.slice(i,i+room),h=Math.max(25,part.length*4.4+5);doc.rect(10,y,190,h);doc.text(part,12,y+5);y+=h+3;i+=room}while(i<ob.length);
+ if(FT.length){if(y>245){doc.addPage();y=15}
+  doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Fotos do serviço:",10,y);y+=4;
+  FT.forEach(function(f,fi){var col=fi%2;if(col===0&&fi>0)y+=86;
+   if(y+82>285){doc.addPage();y=15;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Fotos do serviço (continuação):",10,y);y+=4}
+   var x=col===0?10:107,w=93,hh=68;
+   if(f.w&&f.h){var ar=f.w/f.h;if(w/hh>ar){var nw=hh*ar;x+=(w-nw)/2;w=nw}else{hh=w/ar}}
+   try{doc.addImage(f.d,"JPEG",x,y,w,hh)}catch(e){}
+   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(60);
+   var cap=limpa(f.c||("Foto "+(fi+1)));doc.text(doc.splitTextToSize(cap,93).slice(0,2),col===0?10:107,y+71);doc.setTextColor(0)});
+  y+=86}
  var nome=(orc?"Orçamento ":"OS ")+String(nmv).padStart(4,"0")+" - "+cli.n.replace(/[\\\/:*?"<>|]/g,"")+" - "+$("d1").value+".pdf";
  var blob=doc.output("blob");hist(cli.n,t,orc);
  salvar(nome,blob).then(function(){msg.style.color="#9be7b5";msg.textContent="PDF pronto."}).catch(function(e){msg.style.color="#ffb4a8";msg.textContent=(e&&e.name==="AbortError")?"":"Não foi possível salvar o PDF."});
@@ -310,6 +344,6 @@ $("pdf").onclick=pdf;
 $("cp").onclick=function(){var m=$("msg");m.style.color="";if(!L.length){m.textContent="Adicione ao menos um serviço ou peça.";return}
  var code=pixCode(calc().fin),x=$("cx");x.value=code;x.hidden=false;
  (navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(function(){m.style.color="#9be7b5";m.textContent="Código PIX copiado. Cole na conversa com o cliente."}).catch(function(){x.focus();x.select();m.textContent="Toque e segure no código abaixo e escolha Copiar."})};
-fill();prices();dcr();lines();rh();ro();pts();modo();
+fill();prices();dcr();lines();rh();ro();pts();modo();ftr();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 </script></body></html>

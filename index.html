@@ -345,7 +345,7 @@ function pdf(){
    var cap=limpa(f.c||("Foto "+(fi+1)));doc.text(doc.splitTextToSize(cap,85).slice(0,2),x+4,y+70);doc.setTextColor(0)});
   y+=88}
  var np=doc.getNumberOfPages();
- for(var pg=1;pg<=np;pg++){doc.setPage(pg);doc.setDrawColor(5,29,64);doc.setLineWidth(1.1);doc.roundedRect(4,4,202,289,4,4,"S");gradbar(10,5.2,190)}
+ for(var pg=1;pg<=np;pg++){doc.setPage(pg);doc.setDrawColor(5,29,64);doc.setLineWidth(1.1);doc.roundedRect(4,4,202,289,4,4,"S");if(pg>1)gradbar(10,5.2,190)}
  var nome=(orc?"Orçamento ":"OS ")+String(nmv).padStart(4,"0")+" - "+cli.n.replace(/[\\\/:*?"<>|]/g,"")+" - "+$("d1").value+".pdf";
  var blob=doc.output("blob");hist(cli.n,t,orc);
  salvar(nome,blob).then(function(){msg.style.color="#9be7b5";msg.textContent="PDF pronto."}).catch(function(e){msg.style.color="#ffb4a8";msg.textContent=(e&&e.name==="AbortError")?"":"Não foi possível salvar o PDF."});
